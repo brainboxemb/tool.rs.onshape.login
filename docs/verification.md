@@ -12,3 +12,5 @@ The initial Rust executable is a separate public source project. No OAuth secret
 Remaining security acceptance: exact locked dependency set and dependency review, unsigned executable provenance, independent malware scan, user PC launch, live OAuth and private fetch. An executable build or a GUI launch is not a malware verdict. Do not instruct users to bypass security warnings. Automatic GitHub secret transfer is not part of this change.
 
 The smoke check tests GUI startup/render/exit; it does not exercise the live OAuth form. Windows DPAPI rotation and the real loopback protocol are covered by separate automated tests.
+
+The first GUI smoke run (49338433558) compiled successfully but exited with code 1. The Windows GUI subsystem hid the underlying startup error. The smoke mode now reports its error to a credential-free CI file; the check remains mandatory. Do not treat compilation alone as a successful GUI test.

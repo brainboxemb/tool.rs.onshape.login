@@ -216,7 +216,16 @@ mod desktop {
 #[cfg(windows)]
 fn main() -> eframe::Result<()> {
     if std::env::args_os().nth(1).is_some_and(|arg| arg == "--smoke-test") {
-        desktop::smoke()
+        let result = desktop::smoke();
+        // Windows GUI subsystem has no console; give CI an explicit result.
+        if let Some(path) = std::env::var_os("ONSHAPE_SMOKE_REPORT") {
+            let report = match &result {
+                Ok(()) => "GUI smoke test completed".to_owned(),
+                Err(error) => format!("GUI smoke test failed: {error:?}"),
+            };
+            let _ = std::fs::write(path, report);
+        }
+        result
     } else {
         desktop::run()
     }

@@ -1,0 +1,3 @@
+# Development instructions
+
+Build one standalone Rust Windows executable. Keep the public repository free of client credentials, tokens, private URLs and CAD data. Do not package Python or use a self-extracting executable. Use egui/eframe, HTTPS, OS-protected local storage and an owner-controlled temporary token handoff. Never print OAuth secrets or response bodies. Use explicit read-only Onshape permissions. Test local callbacks and token lifecycle with synthetic data; never use real credentials in CI. No automatic merge or release. Record verification evidence and distinguish build success from live OAuth and malware acceptance.

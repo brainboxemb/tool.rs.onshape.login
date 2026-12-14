@@ -1,0 +1,48 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  protocol:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup update stable && rustup default stable
+      - run: cargo test
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: rustup update stable; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; rustup default stable
+      - run: cargo test
+      - run: cargo build --release
+      - name: Package one executable
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item target/release/onshape-login.exe dist/OnshapeLogin.exe
+          $hash = (Get-FileHash dist/OnshapeLogin.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  OnshapeLogin.exe" | Set-Content dist/SHA256.txt
+          Get-Item dist/OnshapeLogin.exe | Select-Object Name,Length
+          Get-Content dist/SHA256.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: OnshapeLogin-Windows
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Cargo-lock
+          path: Cargo.lock
+          if-no-files-found: error
+          retention-days: 7

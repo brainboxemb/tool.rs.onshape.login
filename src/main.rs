@@ -142,7 +142,7 @@ mod desktop {
                 }
                 ui.add_space(12.0);
                 ui.label("Only transfer the temporary token to a PRIVATE repository secret:");
-                ui.monospace("DUTCHMAN_ONSHAPE_BEARER_TOKEN");
+                ui.monospace("ONSHAPE_OAUTH_ACCESS_TOKEN");
                 ui.small("Never share your Client Secret or refresh token. Clipboard history may retain copied values.");
             });
             if self.confirm_copy {

@@ -14,3 +14,7 @@ Remaining security acceptance: exact locked dependency set and dependency review
 The smoke check tests GUI startup/render/exit; it does not exercise the live OAuth form. Windows DPAPI rotation and the real loopback protocol are covered by separate automated tests.
 
 The first GUI smoke run (49338433558) compiled successfully but exited with code 1. The Windows GUI subsystem hid the underlying startup error. The smoke mode now reports its error to a credential-free CI file; the check remains mandatory. Do not treat compilation alone as a successful GUI test.
+
+## Renderer correction
+
+CI 49339832670 identified the exact startup error: `OpenGL(PainterError("egui_glow requires opengl 2.0+. "))`. All six Windows tests passed and release compilation succeeded, but GUI startup failed. The Windows runner does not offer a sufficient OpenGL context. The application and smoke test now use the same eframe WGPU renderer, which supports the Windows Direct3D backend, rather than OpenGL. This is a product renderer change, not a bypass of the smoke test. Both still use the same one-executable packaging and no additional installer. The Windows tests now run in the release profile so the dependency build is shared with the EXE. The next CI must verify startup and rendering; user-PC acceptance remains separate.

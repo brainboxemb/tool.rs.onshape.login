@@ -23,7 +23,7 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup update stable; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; rustup default stable
-      - run: cargo test
+      - run: cargo test --release
       - run: cargo build --release
       - name: Launch packaged Windows GUI without credentials
         shell: pwsh

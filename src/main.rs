@@ -187,6 +187,10 @@ mod desktop {
     pub fn smoke() -> eframe::Result<()> {
         let options = eframe::NativeOptions {
             renderer: eframe::Renderer::Wgpu,
+            wgpu_options: eframe::egui_wgpu::WgpuConfiguration {
+                supported_backends: wgpu::Backends::DX12 | wgpu::Backends::VULKAN,
+                ..Default::default()
+            },
             viewport: egui::ViewportBuilder::default().with_inner_size([570.0, 350.0]),
             ..Default::default()
         };
@@ -205,6 +209,10 @@ mod desktop {
         if lock.try_lock().is_err() { return Ok(()); }
         let options = eframe::NativeOptions {
             renderer: eframe::Renderer::Wgpu,
+            wgpu_options: eframe::egui_wgpu::WgpuConfiguration {
+                supported_backends: wgpu::Backends::DX12 | wgpu::Backends::VULKAN,
+                ..Default::default()
+            },
             viewport: egui::ViewportBuilder::default().with_inner_size([570.0, 350.0]).with_min_inner_size([550.0, 330.0]),
             ..Default::default()
         };

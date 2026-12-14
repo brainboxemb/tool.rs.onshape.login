@@ -23,6 +23,13 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup update stable; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; rustup default stable
+      - name: Verify Direct3D backend feature
+        shell: pwsh
+        run: |
+          $features = cargo tree -e features -i wgpu@24.0.5 --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $features
+          if (-not ($features | Select-String 'wgpu feature "dx12"')) { throw "Direct3D backend not enabled" }
       - run: cargo test --release
       - run: cargo build --release
       - name: Launch packaged Windows GUI without credentials

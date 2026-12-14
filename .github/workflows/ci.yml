@@ -25,6 +25,15 @@ jobs:
       - run: rustup update stable; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; rustup default stable
       - run: cargo test
       - run: cargo build --release
+      - name: Launch packaged Windows GUI without credentials
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath (Resolve-Path target/release/onshape-login.exe) -ArgumentList '--smoke-test' -PassThru
+          if (-not $p.WaitForExit(30000)) {
+            Stop-Process -Id $p.Id -Force
+            throw "GUI smoke test timed out"
+          }
+          if ($p.ExitCode -ne 0) { throw "GUI smoke test failed: $($p.ExitCode)" }
       - name: Package one executable
         shell: pwsh
         run: |

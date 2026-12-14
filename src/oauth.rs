@@ -1,7 +1,7 @@
 use rand::{rngs::OsRng, RngCore};
 use reqwest::blocking::Client;
 use serde::Deserialize;
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::time::{Duration, Instant};
 use subtle::ConstantTimeEq;
@@ -174,7 +174,11 @@ fn exchange(form: &[(&str, &str)]) -> Result<Token> {
     if !response.status().is_success() {
         return Err(format!("Onshape token request failed (HTTP {}).", response.status().as_u16()));
     }
-    let token: Token = response.json().map_err(|_| "Unexpected Onshape token response.")?;
+    let mut body = zeroize::Zeroizing::new(Vec::new());
+    response.take(65_537).read_to_end(&mut body)
+        .map_err(|_| "Onshape token response could not be read.")?;
+    if body.len() > 65_536 { return Err("Onshape token response is too large.".into()); }
+    let token: Token = serde_json::from_slice(&body).map_err(|_| "Unexpected Onshape token response.")?;
     validate_token(token)
 }
 

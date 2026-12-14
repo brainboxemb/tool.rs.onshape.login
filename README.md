@@ -23,6 +23,6 @@ This name is independent of the CAD conversion engine. The client secret and ref
 
 ## Build and verification
 
-`cargo test` and `cargo build --release` on Windows. The CI artifact contains a single unsigned `OnshapeLogin.exe` and SHA-256 text file. Linux runs protocol tests without the GUI. The Windows application requires OpenGL 2.0 or later. Windows CI uses checksum-pinned Mesa software OpenGL in a temporary directory, tests a hash-identical copy of the release executable, and does not distribute the test driver. The first dependency resolution is a bootstrap; record Cargo.lock before a reviewed release. Actual authorization, private fetch, executable launch on a user PC and independent malware acceptance are separate gates.
+`cargo test --locked` and `cargo build --release --locked` on Windows. The Rust toolchain is pinned to 1.100.1. The CI artifact contains a single unsigned `OnshapeLogin.exe` and SHA-256 text file. Linux runs protocol tests without the GUI. The Windows application requires OpenGL 2.0 or later. Windows CI uses checksum-pinned Mesa software OpenGL in a temporary directory, tests a hash-identical copy of the release executable, and does not distribute the test driver. The dependency lock is checked in and enforced on both platforms. Actual authorization, private fetch, executable launch on a user PC and independent malware acceptance are separate gates.
 
 Onshape OAuth documentation: https://onshape-public.github.io/docs/auth/oauth/

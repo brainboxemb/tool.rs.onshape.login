@@ -10,4 +10,4 @@
 | R06 | No credentials in public builds | CI has no Onshape secrets |
 | R07 | No malware warning on intended Windows installation | Independent scan and user acceptance pending |
 
-The initial implementation uses ordinary egui dark visuals. Remote palette integration, direct GitHub secret upload, fully locked dependencies, code signing and live authorization are separate work. The initial Rust build is not yet a released credential-handling application.
+The initial implementation uses ordinary egui dark visuals. Remote palette integration, direct GitHub secret upload, code signing and live authorization are separate work. The initial Rust build is not yet a released credential-handling application. Locked dependency and compiler verification requires passing CI for the pinned revision.

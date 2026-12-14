@@ -28,3 +28,11 @@ References: https://github.com/emilk/egui/issues/4885 and https://docs.rs/crate/
 ## Return to OpenGL with the established Remote test setup
 
 The maintainer requested reuse of CBPF Remote's proven Windows GUI test setup rather than switching product renderers for a hosted runner. Restore eframe Glow and remove WGPU/Direct3D-specific dependencies and checks. Reuse the Mesa llvmpipe archive URL and SHA-256 from `brainboxemb/tool.rs.cbpf.remote` MAIN `ci.yml`, and the temporary copied-executable procedure from `modules/verification/src/cbpf_remote_verification/gui.py`. The exact release executable is copied and its hash checked before and after the test. The software OpenGL DLL is test-only; the test directory is removed before packaging. The GUI must report at least three frames and exit successfully. No test skip or alternate product binary. The actual user PC must provide OpenGL 2.0 or later. A successful CI test does not verify its graphics driver, live OAuth or malware acceptance.
+
+## First successful GUI acceptance
+
+PR CI 49342963317 (71951a8a9069f6e9539c1d555bd4ea3ad2f5e02f) passed Linux 5/5, Windows 6/6, release build, and the mandatory Mesa-backed smoke test (4 frames). The tested single EXE is 7,928,832 bytes; SHA-256 `672baa118e2accc5fcc9481bd07a6066928d95b4121d74d2c852512692a9ac1a`. Artifact 16785806218. MAIN squash commit 4b29825d4959cdf034b4373f972c6cbb9d2ac4dc. The preceding DX12 experiment 49342102645 failed compilation (WgpuConfiguration did not have supported_backends); that experiment was removed, not bypassed.
+
+## Locked build follow-up
+
+Commit the Cargo.lock reconstructed from the successful Windows job's explicit Cargo.lock log (337 packages, 84,260 bytes of UTF-8/ LF text); enforce `--locked` on Linux and Windows and pin the same Rust 1.100.1 compiler recorded in both logs. No new dependency selection is intended. This is build provenance, not a dependency vulnerability or malware audit. The locked follow-up requires its own CI evidence before acceptance.

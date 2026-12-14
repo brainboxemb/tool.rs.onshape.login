@@ -13,8 +13,9 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - run: rustup update stable && rustup default stable
-      - run: cargo test
+      - run: rustup toolchain install 1.100.1 --profile minimal
+      - run: rustc --version
+      - run: cargo test --locked
   windows:
     runs-on: windows-latest
     timeout-minutes: 25
@@ -22,15 +23,8 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - run: rustup update stable; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; rustup default stable
-      - name: Record resolved dependency lock
-        shell: pwsh
-        run: |
-          cargo generate-lockfile
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Write-Host "CARGO_LOCK_BEGIN"
-          Get-Content Cargo.lock
-          Write-Host "CARGO_LOCK_END"
+      - run: rustup toolchain install 1.100.1 --profile minimal
+      - run: rustc --version
       - run: cargo test --release --locked
       - run: cargo build --release --locked
       - name: Launch exact release executable with test-only software OpenGL
@@ -81,6 +75,8 @@ jobs:
           "$hash  OnshapeLogin.exe" | Set-Content dist/SHA256.txt
           Get-Item dist/OnshapeLogin.exe | Select-Object Name,Length
           Get-Content dist/SHA256.txt
+          $names = @(Get-ChildItem dist -Recurse -File | Select-Object -ExpandProperty Name | Sort-Object)
+          if (($names -join ",") -ne "OnshapeLogin.exe,SHA256.txt") { throw "Unexpected distribution files" }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: OnshapeLogin-Windows

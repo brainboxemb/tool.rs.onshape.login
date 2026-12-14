@@ -67,29 +67,7 @@ jobs:
             if (-not (Test-Path $env:ONSHAPE_SMOKE_REPORT)) { throw "Missing GUI smoke report" }
             $report = (Get-Content $env:ONSHAPE_SMOKE_REPORT -Raw).Trim()
             Write-Host $report
-            if ($p.ExitCode -ne 0 -or $report -notmatch '^GUI smoke test completed: ([3-9]|[1-9][0-9]+) frames      - name: Package one executable
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force dist | Out-Null
-          Copy-Item target/release/onshape-login.exe dist/OnshapeLogin.exe
-          $hash = (Get-FileHash dist/OnshapeLogin.exe -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  OnshapeLogin.exe" | Set-Content dist/SHA256.txt
-          Get-Item dist/OnshapeLogin.exe | Select-Object Name,Length
-          Get-Content dist/SHA256.txt
-          if (@(Get-ChildItem dist -File).Count -ne 2 -or @(Get-ChildItem dist -Recurse -Filter *.dll).Count -ne 0) { throw "Unexpected distribution content" }
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: OnshapeLogin-Windows
-          path: dist/
-          if-no-files-found: error
-          retention-days: 7
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: Cargo-lock
-          path: Cargo.lock
-          if-no-files-found: error
-          retention-days: 7
-) { throw "GUI smoke test failed: $($p.ExitCode)" }
+            if ($p.ExitCode -ne 0 -or $report -notmatch '^GUI smoke test completed: ([3-9]|[1-9][0-9]+) frames$') { throw "GUI smoke test failed: $($p.ExitCode)" }
             if ((Get-FileHash $original).Hash -ne (Get-FileHash $testExe).Hash) { throw "GUI executable changed during test" }
           } finally {
             Remove-Item $root -Recurse -Force -ErrorAction Stop

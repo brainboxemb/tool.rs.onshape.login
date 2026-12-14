@@ -23,26 +23,77 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup update stable; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; rustup default stable
-      - name: Verify Direct3D backend feature
+      - name: Record resolved dependency lock
         shell: pwsh
         run: |
-          $features = cargo tree -e features -i wgpu@24.0.5 --target x86_64-pc-windows-msvc
+          cargo generate-lockfile
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $features
-          if (-not ($features | Select-String 'wgpu feature "dx12"')) { throw "Direct3D backend not enabled" }
-      - run: cargo test --release
-      - run: cargo build --release
-      - name: Launch packaged Windows GUI without credentials
+          Write-Host "CARGO_LOCK_BEGIN"
+          Get-Content Cargo.lock
+          Write-Host "CARGO_LOCK_END"
+      - run: cargo test --release --locked
+      - run: cargo build --release --locked
+      - name: Launch exact release executable with test-only software OpenGL
+        shell: pwsh
+        env:
+          MESA_URL: https://github.com/mmozeiko/build-mesa/releases/download/26.3.1/mesa-llvmpipe-x64-26.3.1.7z
+          MESA_SHA256: 08145a3717e0c1be0d97b74b53070f14eb39cb2f7de22f84fe20d1a581299c12
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP 'onshape-gui-test'
+          New-Item -ItemType Directory -Path $root -ErrorAction Stop | Out-Null
+          try {
+            $archive = Join-Path $root 'mesa.7z'
+            Invoke-WebRequest -Uri $env:MESA_URL -OutFile $archive
+            if ((Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant() -ne $env:MESA_SHA256) { throw "Mesa archive checksum mismatch" }
+            $driverFolder = Join-Path $root 'mesa'
+            & 7z x $archive "-o$driverFolder" -y
+            if ($LASTEXITCODE -ne 0) { throw "Mesa extraction failed" }
+            $drivers = @(Get-ChildItem $driverFolder -Recurse -File -Filter opengl32.dll)
+            if ($drivers.Count -ne 1) { throw "Expected one x64 OpenGL DLL" }
+            $testFolder = Join-Path $root 'gui'
+            New-Item -ItemType Directory -Path $testFolder | Out-Null
+            $original = (Resolve-Path target/release/onshape-login.exe).Path
+            $testExe = Join-Path $testFolder 'OnshapeLogin.exe'
+            Copy-Item $original $testExe
+            Copy-Item $drivers[0].FullName (Join-Path $testFolder 'opengl32.dll')
+            if ((Get-FileHash $original).Hash -ne (Get-FileHash $testExe).Hash) { throw "GUI executable hash mismatch" }
+            $env:ONSHAPE_SMOKE_REPORT = Join-Path $root 'report.txt'
+            $env:LIBGL_ALWAYS_SOFTWARE = '1'
+            $p = Start-Process -FilePath $testExe -WorkingDirectory $testFolder -ArgumentList '--smoke-test' -PassThru
+            if (-not $p.WaitForExit(30000)) {
+              Stop-Process -Id $p.Id -Force
+              throw "GUI smoke test timed out"
+            }
+            if (-not (Test-Path $env:ONSHAPE_SMOKE_REPORT)) { throw "Missing GUI smoke report" }
+            $report = (Get-Content $env:ONSHAPE_SMOKE_REPORT -Raw).Trim()
+            Write-Host $report
+            if ($p.ExitCode -ne 0 -or $report -notmatch '^GUI smoke test completed: ([3-9]|[1-9][0-9]+) frames      - name: Package one executable
         shell: pwsh
         run: |
-          $env:ONSHAPE_SMOKE_REPORT = Join-Path $env:RUNNER_TEMP 'onshape-gui-smoke.txt'
-          $p = Start-Process -FilePath (Resolve-Path target/release/onshape-login.exe) -ArgumentList '--smoke-test' -PassThru
-          if (-not $p.WaitForExit(30000)) {
-            Stop-Process -Id $p.Id -Force
-            throw "GUI smoke test timed out"
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item target/release/onshape-login.exe dist/OnshapeLogin.exe
+          $hash = (Get-FileHash dist/OnshapeLogin.exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  OnshapeLogin.exe" | Set-Content dist/SHA256.txt
+          Get-Item dist/OnshapeLogin.exe | Select-Object Name,Length
+          Get-Content dist/SHA256.txt
+          if (@(Get-ChildItem dist -File).Count -ne 2 -or @(Get-ChildItem dist -Recurse -Filter *.dll).Count -ne 0) { throw "Unexpected distribution content" }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: OnshapeLogin-Windows
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Cargo-lock
+          path: Cargo.lock
+          if-no-files-found: error
+          retention-days: 7
+) { throw "GUI smoke test failed: $($p.ExitCode)" }
+            if ((Get-FileHash $original).Hash -ne (Get-FileHash $testExe).Hash) { throw "GUI executable changed during test" }
+          } finally {
+            Remove-Item $root -Recurse -Force -ErrorAction Stop
           }
-          if (Test-Path $env:ONSHAPE_SMOKE_REPORT) { Get-Content $env:ONSHAPE_SMOKE_REPORT }
-          if ($p.ExitCode -ne 0) { throw "GUI smoke test failed: $($p.ExitCode)" }
       - name: Package one executable
         shell: pwsh
         run: |

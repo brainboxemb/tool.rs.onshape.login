@@ -168,15 +168,15 @@ mod desktop {
 
     // Launch the real packaged application with an isolated, credential-free
     // window. The CI smoke test checks that eframe renders a frame and exits.
-    struct SmokeApp { frames: u8 }
+    struct SmokeApp { frames: std::sync::Arc<std::sync::atomic::AtomicU8> }
     impl eframe::App for SmokeApp {
         fn update(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
             egui::CentralPanel::default().show(ctx, |ui| {
                 ui.heading("Onshape Login");
                 ui.label("Credential-free packaged executable check");
             });
-            self.frames += 1;
-            if self.frames >= 3 {
+            let frames = self.frames.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+            if frames >= 3 {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             } else {
                 ctx.request_repaint_after(Duration::from_millis(100));
@@ -184,20 +184,19 @@ mod desktop {
         }
     }
 
-    pub fn smoke() -> eframe::Result<()> {
+    pub fn smoke() -> eframe::Result<u8> {
+        let frames = std::sync::Arc::new(std::sync::atomic::AtomicU8::new(0));
+        let counter = frames.clone();
         let options = eframe::NativeOptions {
-            renderer: eframe::Renderer::Wgpu,
-            wgpu_options: eframe::egui_wgpu::WgpuConfiguration {
-                supported_backends: wgpu::Backends::DX12 | wgpu::Backends::VULKAN,
-                ..Default::default()
-            },
+            renderer: eframe::Renderer::Glow,
             viewport: egui::ViewportBuilder::default().with_inner_size([570.0, 350.0]),
             ..Default::default()
         };
-        eframe::run_native("Onshape Login - smoke test", options, Box::new(|cc| {
+        eframe::run_native("Onshape Login - smoke test", options, Box::new(move |cc| {
             cc.egui_ctx.set_visuals(egui::Visuals::dark());
-            Ok(Box::new(SmokeApp { frames: 0 }))
-        }))
+            Ok(Box::new(SmokeApp { frames: counter }))
+        }))?;
+        Ok(frames.load(std::sync::atomic::Ordering::Relaxed))
     }
 
     pub fn run() -> eframe::Result<()> {
@@ -208,11 +207,7 @@ mod desktop {
             .open(path.with_extension("lock")).expect("Vault lock");
         if lock.try_lock().is_err() { return Ok(()); }
         let options = eframe::NativeOptions {
-            renderer: eframe::Renderer::Wgpu,
-            wgpu_options: eframe::egui_wgpu::WgpuConfiguration {
-                supported_backends: wgpu::Backends::DX12 | wgpu::Backends::VULKAN,
-                ..Default::default()
-            },
+            renderer: eframe::Renderer::Glow,
             viewport: egui::ViewportBuilder::default().with_inner_size([570.0, 350.0]).with_min_inner_size([550.0, 330.0]),
             ..Default::default()
         };
@@ -224,19 +219,26 @@ mod desktop {
 }
 
 #[cfg(windows)]
-fn main() -> eframe::Result<()> {
+fn main() -> std::process::ExitCode {
     if std::env::args_os().nth(1).is_some_and(|arg| arg == "--smoke-test") {
         let result = desktop::smoke();
         // Windows GUI subsystem has no console; give CI an explicit result.
         if let Some(path) = std::env::var_os("ONSHAPE_SMOKE_REPORT") {
             let report = match &result {
-                Ok(()) => "GUI smoke test completed".to_owned(),
+                Ok(frames) => format!("GUI smoke test completed: {frames} frames"),
                 Err(error) => format!("GUI smoke test failed: {error:?}"),
             };
             let _ = std::fs::write(path, report);
         }
-        result
+        if matches!(result, Ok(frames) if frames >= 3) {
+            std::process::ExitCode::SUCCESS
+        } else {
+            std::process::ExitCode::FAILURE
+        }
     } else {
-        desktop::run()
+        match desktop::run() {
+            Ok(()) => std::process::ExitCode::SUCCESS,
+            Err(_) => std::process::ExitCode::FAILURE,
+        }
     }
 }
